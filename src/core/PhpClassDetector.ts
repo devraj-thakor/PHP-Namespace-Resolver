@@ -272,10 +272,10 @@ export class PhpClassDetector {
                 results.push(...this.extractClassNamesFromDocType(match[1]));
             }
 
-            // @return Type, @throws Type, @psalm-return Type, @phpstan-return Type
-            const returnRegex = /@(?:return|throws|psalm-return|phpstan-return|psalm-param|phpstan-param|psalm-var|phpstan-var)\s+(\S+)/gm;
+            // @return Type, @var Type, @throws Type, @psalm-return Type, @phpstan-return Type
+            const returnRegex = /@(?:return|var|throws|psalm-return|phpstan-return|psalm-param|phpstan-param|psalm-var|phpstan-var)\s+(?=\S)/gm;
             while ((match = returnRegex.exec(block)) !== null) {
-                results.push(...this.extractClassNamesFromDocType(match[1]));
+                results.push(...this.extractClassNamesFromDocType(readDocType(block, returnRegex.lastIndex)));
             }
 
             // @mixin Type, @see Type
@@ -285,9 +285,9 @@ export class PhpClassDetector {
             }
 
             // @extends Type<...>, @implements Type<...>
-            const extendsRegex = /@(?:extends|implements|template-extends|template-implements)\s+(\S+)/gm;
+            const extendsRegex = /@(?:extends|implements|template-extends|template-implements)\s+(?=\S)/gm;
             while ((match = extendsRegex.exec(block)) !== null) {
-                results.push(...this.extractClassNamesFromDocType(match[1]));
+                results.push(...this.extractClassNamesFromDocType(readDocType(block, extendsRegex.lastIndex)));
             }
 
             // @template T of Type
@@ -422,6 +422,27 @@ export class PhpClassDetector {
         }
         return results;
     }
+}
+
+/**
+ * Reads the type that starts at `start` in a doc block. It ends at the first whitespace outside brackets, so
+ * `Collection<int, User>` and a multi-line `array{...}` are read whole. With unbalanced brackets it ends at the first whitespace.
+ */
+function readDocType(block: string, start: number): string {
+    let depth = 0;
+
+    for (let i = start; i < block.length; i++) {
+        const char = block[i];
+        if ('<({['.includes(char)) {
+            depth++;
+        } else if ('>)}]'.includes(char)) {
+            depth--;
+        } else if (depth <= 0 && /\s/.test(char)) {
+            return block.slice(start, i).replace(/\r?\n[ \t]*\*/g, ' ');
+        }
+    }
+
+    return block.slice(start).split(/\s/, 1)[0];
 }
 
 function matchAll(text: string, regex: RegExp): string[] {

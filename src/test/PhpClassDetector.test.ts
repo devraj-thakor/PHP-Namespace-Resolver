@@ -495,6 +495,26 @@ class Foo extends Bar {
             assert.ok(result.includes('Post'));
         });
 
+        it('should detect every type of a generic @return with spaces', () => {
+            const text = `/** @return Collection<int, User> the users */`;
+            assert.deepStrictEqual(detector.getFromPhpDoc(text), ['Collection', 'User']);
+        });
+
+        it('should detect a @var type on a property', () => {
+            const text = `/** @var ConversationTag[] */\npublic array $tags = [];`;
+            assert.deepStrictEqual(detector.getFromPhpDoc(text), ['ConversationTag']);
+        });
+
+        it('should detect types in nested and multi-line generics', () => {
+            const text = `/**\n * @return array{\n *     owner: User,\n *     tags: Collection<int, Tag>\n * }\n */`;
+            assert.deepStrictEqual(detector.getFromPhpDoc(text), ['User', 'Collection', 'Tag']);
+        });
+
+        it('should not read the description after a type or an unclosed bracket', () => {
+            assert.deepStrictEqual(detector.getFromPhpDoc('/** @return User The Owner */'), ['User']);
+            assert.deepStrictEqual(detector.getFromPhpDoc('/** @return Collection<int, Some Text */'), ['Collection']);
+        });
+
         it('should detect @template of constraint', () => {
             const text = `/**
  * @template T of Model
